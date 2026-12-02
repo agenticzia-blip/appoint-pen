@@ -689,6 +689,20 @@
   canvas.addEventListener('pointerup', finishStroke);
   canvas.addEventListener('pointercancel', finishStroke);
 
+  // Double-click while using Pen/Highlighter closes Drawing Mode (lines remain on screen)
+  canvas.addEventListener('dblclick', (e) => {
+    if (!state.isDrawingMode || state.tool === 'text') return;
+    e.preventDefault();
+    // Remove tiny 1-point tap dots created by the double-click itself
+    for (let i = 0; i < 2; i++) {
+      const last = state.history[state.history.length - 1];
+      if (last && last.kind === 'stroke-add' && last.stroke.points.length <= 2) {
+        undoLastAction();
+      }
+    }
+    api?.setDrawingMode(false);
+  });
+
   // Mouse wheel adjusts stroke thickness smoothly (2px..40px)
   window.addEventListener(
     'wheel',
@@ -933,7 +947,7 @@
         finishStroke(null);
         deselectAllTextBoxes();
         setBrushCursorVisible(false);
-        showToast('Pass-Through Mode (Ctrl+Alt+P to draw)');
+        showToast('Pass-Through Mode (Ctrl+Shift+P to draw)');
       } else {
         showToast('Drawing Mode ON');
       }

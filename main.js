@@ -14,7 +14,7 @@ const {
   nativeImage
 } = require('electron');
 
-const HOTKEY_TOGGLE = 'CommandOrControl+Alt+P';
+const HOTKEY_TOGGLE = 'CommandOrControl+Shift+P';
 
 let mainWindow = null;
 let tray = null;
@@ -45,6 +45,9 @@ function createOverlayWindow() {
     height: bounds.height,
     transparent: true,
     frame: false,
+    titleBarStyle: 'hidden',
+    thickFrame: false,
+    autoHideMenuBar: true,
     resizable: false,
     movable: false,
     minimizable: false,
@@ -67,6 +70,7 @@ function createOverlayWindow() {
     }
   });
 
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.setAlwaysOnTop(true, 'screen-saver');
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
@@ -84,7 +88,8 @@ function createOverlayWindow() {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     const { bounds: nextBounds } = getPrimaryBounds();
     mainWindow.setBounds(nextBounds);
-    mainWindow.setAlwaysOnTop(true, 'screen-saver');
+    mainWindow.setMenuBarVisibility(false);
+  mainWindow.setAlwaysOnTop(true, 'screen-saver');
     mainWindow.webContents.send('display-resized', nextBounds);
   });
 }
@@ -95,7 +100,8 @@ function setDrawingMode(enabled) {
 
   if (isDrawingMode) {
     mainWindow.setIgnoreMouseEvents(false);
-    mainWindow.setAlwaysOnTop(true, 'screen-saver');
+    mainWindow.setMenuBarVisibility(false);
+  mainWindow.setAlwaysOnTop(true, 'screen-saver');
     if (!mainWindow.isVisible()) {
       mainWindow.show();
     } else {
@@ -122,7 +128,7 @@ function updateTrayMenu() {
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: isDrawingMode ? 'Toggle Pen (Active — Ctrl+Alt+P)' : 'Toggle Pen (Off — Ctrl+Alt+P)',
+      label: isDrawingMode ? 'Toggle Pen (Active — Ctrl+Shift+P)' : 'Toggle Pen (Off — Ctrl+Shift+P)',
       type: 'checkbox',
       checked: isDrawingMode && activeTool !== 'text',
       click: () => {
@@ -174,7 +180,7 @@ function updateTrayMenu() {
 
   tray.setContextMenu(contextMenu);
   tray.setToolTip(
-    `AppointPen — ${isDrawingMode ? 'Drawing Mode ON' : 'Pass-Through Mode (Ctrl+Alt+P)'}`
+    `AppointPen — ${isDrawingMode ? 'Drawing Mode ON' : 'Pass-Through Mode (Ctrl+Shift+P)'}`
   );
 }
 
