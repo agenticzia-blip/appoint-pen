@@ -45,7 +45,6 @@ function createOverlayWindow() {
     height: bounds.height,
     transparent: true,
     frame: false,
-    titleBarStyle: 'hidden',
     thickFrame: false,
     autoHideMenuBar: true,
     resizable: false,
@@ -204,6 +203,13 @@ function registerShortcuts() {
   if (!registered) {
     console.warn(`Failed to register global hotkey: ${HOTKEY_TOGGLE}`);
   }
+
+  // Allow Ctrl+Z to undo annotations even when the bar is hidden (pass-through mode)
+  globalShortcut.register('CommandOrControl+Z', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('global-undo');
+    }
+  });
 }
 
 function setupIpc() {

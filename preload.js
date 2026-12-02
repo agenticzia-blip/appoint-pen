@@ -21,6 +21,12 @@ contextBridge.exposeInMainWorld('appointPen', {
     return () => ipcRenderer.removeListener('display-resized', handler);
   },
 
+  onGlobalUndo(callback) {
+    const handler = () => callback();
+    ipcRenderer.on('global-undo', handler);
+    return () => ipcRenderer.removeListener('global-undo', handler);
+  },
+
   setDrawingMode(enabled) {
     ipcRenderer.send('set-drawing-mode', Boolean(enabled));
   },

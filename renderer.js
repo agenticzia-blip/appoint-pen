@@ -197,17 +197,8 @@
   // Brush Cursor Preview
   // ---------------------------------------------------------------------------
   function updateBrushCursorAppearance() {
-    const displaySize = Math.max(4, state.strokeSize);
-    brushCursor.style.width = `${displaySize}px`;
-    brushCursor.style.height = `${displaySize}px`;
-
-    if (state.tool === 'highlighter') {
-      brushCursor.style.background = hexToRgba(state.color, 0.35);
-      brushCursor.style.borderColor = hexToRgba(state.color, 0.9);
-    } else {
-      brushCursor.style.background = 'transparent';
-      brushCursor.style.borderColor = state.color === '#FFFFFF' ? '#FFFFFF' : state.color;
-    }
+    brushCursor.style.color = state.color;
+    brushCursor.style.opacity = state.tool === 'highlighter' ? '0.65' : '';
   }
 
   function setBrushCursorVisible(visible) {
@@ -967,12 +958,16 @@
     api.onDisplayResized(() => {
       resizeCanvases();
     });
+
+    api.onGlobalUndo(() => {
+      undoLastAction();
+    });
   }
 
   // Initialize
   window.addEventListener('resize', resizeCanvases);
   resizeCanvases();
-  setColor('#EF4444');
+  setColor('#3B82F6');
   setStrokeSize(6);
   setTool('pen');
 })();

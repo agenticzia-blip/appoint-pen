@@ -80,19 +80,20 @@ body.tool-text #draw-canvas {
   pointer-events: none;
 }
 
-/* Brush cursor preview */
+/* Angled pen cursor preview */
 #brush-cursor {
   position: fixed;
   top: 0;
   left: 0;
-  border-radius: 9999px;
+  width: 24px;
+  height: 24px;
   pointer-events: none;
   z-index: 20;
   opacity: 0;
-  transform: translate(-50%, -50%);
-  border: 1.5px solid rgba(255, 255, 255, 0.92);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
-  transition: opacity 100ms ease;
+  transform: translate(-3px, -21px);
+  color: #3b82f6;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
+  transition: opacity 80ms ease;
 }
 
 #brush-cursor.is-visible {
@@ -221,13 +222,54 @@ body.mode-passthrough .toolbar.is-custom-pos {
   gap: 6px;
 }
 
+.tool-label-btn {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  cursor: grab;
+}
+
+.hex-square-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.hex-square-wrap input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+
+.hex-square {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  background: #3b82f6;
+  pointer-events: none;
+}
+
 .color-dot {
   position: relative;
-  min-inline-size: 24px;
-  min-block-size: 24px;
+  min-inline-size: 18px;
+  min-block-size: 18px;
   padding: 0;
   border-radius: 9999px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
   background: var(--dot-color);
   cursor: pointer;
   transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
