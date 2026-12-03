@@ -1,6 +1,6 @@
 {
   "name": "appoint-pen",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "AppointPen — Lightweight Windows desktop screen annotation overlay with Pen, Highlighter, Text Tool, and instant clipboard capture.",
   "main": "main.js",
   "author": "AppointPen Contributors",
