@@ -222,6 +222,9 @@ app.on("window-all-closed", () => app.quit());
 app.on("will-quit", () => globalShortcut.unregisterAll());
 
 app.whenReady().then(() => {
+  if (app.isPackaged) {
+    app.setLoginItemSettings({ openAtLogin: true });
+  }
   server.once("error", (error) => {
     dialog.showErrorBox(app.getName(), `Could not start: port ${PORT} is in use (${error.code}).`);
     app.quit();
@@ -231,6 +234,18 @@ app.whenReady().then(() => {
     createTray();
     globalShortcut.register("CommandOrControl+Shift+P", () => {
       sendCommand({ type: "toggle-draw" });
+    });
+
+    let lastUndoAt = 0;
+    globalShortcut.register("CommandOrControl+Z", () => {
+      const now = Date.now();
+      if (now - lastUndoAt <= 450) {
+        lastUndoAt = 0;
+        sendCommand({ type: "clear" });
+      } else {
+        lastUndoAt = now;
+        sendCommand({ type: "undo" });
+      }
     });
   });
 });
