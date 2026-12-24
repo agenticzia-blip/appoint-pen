@@ -225,7 +225,9 @@ function createWindow() {
     x,
     y,
     width,
-    height,
+    // A window exactly matching the monitor can acquire a DWM caption on
+    // Windows 11 even when Electron requests a frameless window.
+    height: Math.max(1, height - 1),
     transparent: true,
     frame: false,
     thickFrame: false,
@@ -237,6 +239,9 @@ function createWindow() {
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
     hasShadow: false,
     backgroundColor: "#00000000",
     webPreferences: {
@@ -262,7 +267,8 @@ function createWindow() {
 
   screen.on("display-metrics-changed", () => {
     if (!overlayWindow || overlayWindow.isDestroyed()) return;
-    overlayWindow.setBounds(screen.getPrimaryDisplay().bounds);
+    const bounds = screen.getPrimaryDisplay().bounds;
+    overlayWindow.setBounds({ ...bounds, height: Math.max(1, bounds.height - 1) });
   });
 }
 
