@@ -1,6 +1,9 @@
 {
   "name": "inkveil",
   "productName": "Inkveil",
-  "version": "1.0.1",
-  "main": "main.cjs"
+  "version": "2.1.0",
+  "main": "main.cjs",
+  "dependencies": {
+    "uiohook-napi": "^1.5.5"
+  }
 }

@@ -87,16 +87,16 @@ export function AnnotationTextBox({
     <div
       data-annotation-textbox={box.id}
       style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
-      className={`absolute flex flex-col rounded-md transition-colors ${
+      className={`group absolute flex flex-col ${
         interactive
-          ? "pointer-events-auto border border-border/80 bg-card/70 shadow-sm backdrop-blur-[2px]"
+          ? "pointer-events-auto"
           : "pointer-events-none border border-transparent bg-transparent"
       }`}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
     >
       {interactive && (
-        <div className="flex items-center justify-between border-b border-border/60 px-1.5 py-0.5 text-[11px] text-muted-foreground select-none">
+        <div className="absolute -top-6 left-0 z-10 hidden items-center gap-2 rounded bg-slate-900 px-1 text-[11px] text-white select-none group-hover:flex group-focus-within:flex">
           <button
             type="button"
             aria-label="Move text box"
@@ -130,7 +130,7 @@ export function AnnotationTextBox({
           onChange={(e) => onChange(box.id, { text: e.target.value })}
           onKeyDown={handleKeyDown}
           style={{ color: box.color }}
-          className="h-full w-full resize-none bg-transparent px-2 py-1.5 text-base font-medium leading-snug outline-none placeholder:text-muted-foreground/60"
+          className="h-full w-full resize-none bg-transparent px-2 py-1.5 text-base font-medium leading-snug outline-none focus:rounded focus:ring-1 focus:ring-current placeholder:text-muted-foreground/60"
         />
       ) : (
         <div

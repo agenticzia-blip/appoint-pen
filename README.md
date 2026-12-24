@@ -1,4 +1,23 @@
-# Desktop Ink
+# Inkveil
+
+Inkveil runs as a Windows tray pen. The packaged app starts at Windows sign in after its first launch.
+
+| Control | Action |
+| --- | --- |
+| Ctrl+Shift+P or triple left click | Turn drawing on or off with the shortcut, or start drawing with a triple click |
+| Hold A, R, E or L while drawing | Draw an arrow, rectangle, ellipse or straight line |
+| Ctrl+Shift+Comma or tray → Mini settings | Choose a color, width and pen style |
+| Hold Ctrl | Use the app underneath the pen, including Ctrl+scroll zoom |
+| Ctrl+T | Place a text insertion point at the pointer and start typing |
+| Mini settings → Move or edit text | Move or edit existing text |
+| Double click while drawing | Hide the pen and keep annotations |
+| Ctrl+Z / twice quickly | Undo one annotation / clear all annotations |
+
+Triple click works across the desktop while drawing is off. Use the tray menu to quit Inkveil.
+
+## Windows release
+
+Run `npm run build` and then `./scripts/package-desktop.ps1` in PowerShell to package the app. The GitHub workflow publishes a Windows ZIP when a version tag such as `v2.1.0` is pushed.
 
 Hey mate build me an app which i can download to my pc a pen which i can use to do annotations but that pen must be do something first the bar which you create it must there must be no bar wiht cammmad only pen in and remove when it comes to colour changing and shit we can got to windows system area and do from there. the men must be minimalist 
 

@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("electronOverlay", {
   isElectron: true,
+  ready() {
+    ipcRenderer.send("overlay:ready");
+  },
   setInteractive(interactive) {
     ipcRenderer.send("overlay:set-interactive", Boolean(interactive));
   },

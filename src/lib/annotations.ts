@@ -19,6 +19,14 @@ export const INK_COLORS: readonly InkColor[] = [
   { id: "amber", label: "Amber", hex: "#F59E0B" },
   { id: "charcoal", label: "Charcoal", hex: "#1E293B" },
   { id: "white", label: "White", hex: "#FFFFFF" },
+  { id: "orange", label: "Orange", hex: "#F97316" },
+  { id: "yellow", label: "Yellow", hex: "#FACC15" },
+  { id: "lime", label: "Lime", hex: "#84CC16" },
+  { id: "teal", label: "Teal", hex: "#14B8A6" },
+  { id: "sky", label: "Sky", hex: "#38BDF8" },
+  { id: "violet", label: "Violet", hex: "#8B5CF6" },
+  { id: "pink", label: "Pink", hex: "#EC4899" },
+  { id: "black", label: "Black", hex: "#000000" },
 ] as const;
 
 export const PEN_SIZES: readonly PenSize[] = [
@@ -38,6 +46,8 @@ export interface Stroke {
   points: Point[];
   color: string;
   width: number;
+  shape?: "arrow" | "rectangle" | "ellipse" | "line";
+  style?: "solid" | "highlighter" | "dashed";
 }
 
 export interface TextAnnotation {
@@ -57,6 +67,7 @@ export interface AnnotationState {
   mode: OverlayMode;
   color: string;
   strokeWidth: number;
+  penStyle: "solid" | "highlighter" | "dashed";
   items: AnnotationItem[];
 }
 
@@ -64,6 +75,7 @@ export const INITIAL_STATE: AnnotationState = {
   mode: "idle",
   color: INK_COLORS[0]!.hex,
   strokeWidth: PEN_SIZES[1]!.width,
+  penStyle: "solid",
   items: [],
 };
 
@@ -147,7 +159,8 @@ export function strokeLength(points: Point[]): number {
 
 export type ElectronCommand =
   | { type: "toggle-draw" }
-  | { type: "enter-text" }
+  | { type: "enter-text"; x?: number; y?: number }
+  | { type: "toggle-settings" }
   | { type: "undo" }
   | { type: "clear" }
   | { type: "set-color"; color: string }
@@ -155,8 +168,9 @@ export type ElectronCommand =
 
 export interface ElectronOverlayBridge {
   isElectron: true;
+  ready: () => void;
   setInteractive: (interactive: boolean) => void;
-  syncState: (state: { mode: OverlayMode; color: string; strokeWidth: number; hasItems: boolean }) => void;
+  syncState: (state: { mode: OverlayMode; color: string; strokeWidth: number; hasItems: boolean; settingsOpen: boolean }) => void;
   onCommand: (handler: (cmd: ElectronCommand) => void) => () => void;
 }
 

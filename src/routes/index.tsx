@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { AnnotationTextBox } from "@/components/AnnotationTextBox";
 import { PreviewTrayMenu } from "@/components/PreviewTrayMenu";
+import { PenSettings } from "@/components/PenSettings";
 import {
   INITIAL_STATE,
   addStroke,
@@ -58,6 +59,36 @@ function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke) {
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.lineWidth = width;
+  if (stroke.style === "highlighter") {
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = Math.max(width * 3, 12);
+  }
+  if (stroke.style === "dashed") ctx.setLineDash([width * 2, width * 2]);
+
+  if (stroke.shape && points.length > 1) {
+    const start = points[0]!;
+    const end = points[points.length - 1]!;
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    ctx.beginPath();
+    if (stroke.shape === "rectangle") ctx.rect(start.x, start.y, dx, dy);
+    else if (stroke.shape === "ellipse") {
+      ctx.ellipse(start.x + dx / 2, start.y + dy / 2, Math.abs(dx / 2), Math.abs(dy / 2), 0, 0, Math.PI * 2);
+    } else {
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      if (stroke.shape === "arrow") {
+        const angle = Math.atan2(dy, dx);
+        const size = Math.min(Math.hypot(dx, dy), Math.max(12, width * 3));
+        ctx.moveTo(end.x - size * Math.cos(angle - Math.PI / 6), end.y - size * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(end.x, end.y);
+        ctx.lineTo(end.x - size * Math.cos(angle + Math.PI / 6), end.y - size * Math.sin(angle + Math.PI / 6));
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
 
   if (points.length === 1) {
     const p = points[0]!;
@@ -86,6 +117,11 @@ function Index() {
   const [activeStroke, setActiveStroke] = useState<Stroke | null>(null);
   const [focusTextId, setFocusTextId] = useState<string | null>(null);
   const [isElectron, setIsElectron] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const heldShape = useRef<Stroke["shape"]>(undefined);
+  const pointerPosition = useRef({ x: 100, y: 100 });
+  const modeRef = useRef(state.mode);
+  modeRef.current = state.mode;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const activeStrokeRef = useRef<Stroke | null>(null);
@@ -104,12 +140,25 @@ function Index() {
     document.documentElement.classList.add("electron-overlay");
 
     const unsubscribe = bridge.onCommand((cmd) => {
+      if (cmd.type === "undo" && document.activeElement instanceof HTMLTextAreaElement) {
+        document.execCommand("undo");
+        return;
+      }
+      if (cmd.type === "toggle-settings") {
+        setSettingsOpen((open) => !open);
+        return;
+      }
+      if (cmd.type === "enter-text") {
+        const position = cmd.x !== undefined && cmd.y !== undefined ? { x: cmd.x, y: cmd.y } : pointerPosition.current;
+        const id = nextId("text");
+        setFocusTextId(id);
+        setState((prev) => addTextAnnotation(enterTextMode(prev), position.x, position.y, id));
+        return;
+      }
       setState((prev) => {
         switch (cmd.type) {
           case "toggle-draw":
             return toggleDrawingMode(prev);
-          case "enter-text":
-            return enterTextMode(prev);
           case "undo":
             return undoLastAnnotation(prev);
           case "clear":
@@ -122,6 +171,10 @@ function Index() {
       });
     });
 
+    // Tell Electron the React command listener is attached. Startup hotkeys can
+    // otherwise race the first page load and disappear until the next press.
+    bridge.ready();
+
     return () => {
       unsubscribe();
       document.documentElement.classList.remove("electron-overlay");
@@ -132,18 +185,28 @@ function Index() {
   useEffect(() => {
     const bridge = window.electronOverlay;
     if (!bridge) return;
-    bridge.setInteractive(state.mode !== "idle");
+    bridge.setInteractive(state.mode !== "idle" || settingsOpen);
     bridge.syncState({
       mode: state.mode,
       color: state.color,
       strokeWidth: state.strokeWidth,
       hasItems: state.items.length > 0,
+      settingsOpen,
     });
-  }, [state.mode, state.color, state.strokeWidth, state.items.length]);
+  }, [state.mode, state.color, state.strokeWidth, state.items.length, settingsOpen]);
 
   // Global keyboard shortcuts: Ctrl+Shift+P, Ctrl+T, Ctrl+Z
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target;
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && modeRef.current === "draw" && !(target instanceof HTMLTextAreaElement) && !(target instanceof HTMLInputElement)) {
+        const shapes: Record<string, NonNullable<Stroke["shape"]>> = { a: "arrow", r: "rectangle", e: "ellipse", l: "line" };
+        if (shapes[e.key.toLowerCase()]) {
+          heldShape.current = shapes[e.key.toLowerCase()];
+          e.preventDefault();
+          return;
+        }
+      }
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
 
@@ -156,23 +219,35 @@ function Index() {
 
       if (!e.shiftKey && key === "t") {
         e.preventDefault();
-        setState(enterTextMode);
+        const id = nextId("text");
+        setFocusTextId(id);
+        setState((prev) => addTextAnnotation(enterTextMode(prev), pointerPosition.current.x, pointerPosition.current.y, id));
         return;
       }
 
       if (!e.shiftKey && key === "z") {
         const active = document.activeElement;
-        if (active instanceof HTMLTextAreaElement && active.value.length > 0) {
+        if (active instanceof HTMLTextAreaElement) {
           return;
         }
         e.preventDefault();
         setState(undoLastAnnotation);
       }
     };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (["a", "r", "e", "l"].includes(e.key.toLowerCase())) heldShape.current = undefined;
+    };
+    const onBlur = () => { heldShape.current = undefined; };
 
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [nextId]);
 
   // Render strokes on HiDPI canvas
   const redraw = useCallback(() => {
@@ -208,9 +283,8 @@ function Index() {
     if (e.button !== 0) return;
 
     if (state.mode === "text") {
-      const id = nextId("text");
-      setFocusTextId(id);
-      setState((prev) => addTextAnnotation(prev, e.clientX, e.clientY, id));
+      setState(exitDrawingMode);
+      setFocusTextId(null);
       return;
     }
 
@@ -224,12 +298,15 @@ function Index() {
       points: [point],
       color: state.color,
       width: state.strokeWidth,
+      ...(heldShape.current ? { shape: heldShape.current } : {}),
+      style: state.penStyle,
     };
     activeStrokeRef.current = stroke;
     setActiveStroke(stroke);
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    pointerPosition.current = { x: e.clientX, y: e.clientY };
     const current = activeStrokeRef.current;
     if (!current || state.mode !== "draw") return;
     const next: Stroke = {
@@ -289,6 +366,21 @@ function Index() {
       }`}
     >
       <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 h-full w-full" />
+
+      {settingsOpen && (
+        <PenSettings
+          color={state.color} width={state.strokeWidth} style={state.penStyle}
+          onColor={(color) => setState((prev) => ({ ...prev, color }))}
+          onWidth={(strokeWidth) => setState((prev) => ({ ...prev, strokeWidth }))}
+          onStyle={(penStyle) => setState((prev) => ({ ...prev, penStyle }))}
+          onEditText={() => {
+            setSettingsOpen(false);
+            setFocusTextId(null);
+            setState(enterTextMode);
+          }}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {textBoxes.map((box) => (
         <AnnotationTextBox

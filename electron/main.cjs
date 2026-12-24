@@ -28,6 +28,11 @@ const PEN_SIZES = [
 
 let overlayWindow = null;
 let tray = null;
+let rendererReady = false;
+const pendingCommands = [];
+let inputHook;
+let windowInteractive = false;
+let zoomModifier = false;
 let overlayState = { mode: "idle", color: "#E53935", strokeWidth: 4.5, hasItems: false };
 
 async function fileResponse(file, range) {
@@ -84,13 +89,30 @@ const server = http.createServer(async (req, res) => {
 
 function sendCommand(cmd) {
   if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  if (cmd.type === "enter-text" && cmd.x === undefined) {
+    const cursor = screen.getCursorScreenPoint();
+    const bounds = overlayWindow.getBounds();
+    cmd = { ...cmd, x: Math.max(0, Math.min(cursor.x - bounds.x, bounds.width - 220)), y: Math.max(0, Math.min(cursor.y - bounds.y, bounds.height - 76)) };
+  }
+  if (!rendererReady) {
+    pendingCommands.push(cmd);
+    return;
+  }
   overlayWindow.webContents.send("overlay:command", cmd);
 }
 
+ipcMain.on("overlay:ready", () => {
+  rendererReady = true;
+  while (pendingCommands.length) {
+    overlayWindow?.webContents.send("overlay:command", pendingCommands.shift());
+  }
+});
+
 function setWindowInteractive(interactive) {
   if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  windowInteractive = interactive;
   if (interactive) {
-    overlayWindow.setIgnoreMouseEvents(false);
+    overlayWindow.setIgnoreMouseEvents(zoomModifier, { forward: true });
     overlayWindow.setAlwaysOnTop(true, "screen-saver");
     overlayWindow.show();
     overlayWindow.focus();
@@ -103,6 +125,7 @@ function setWindowInteractive(interactive) {
 function rebuildTrayMenu() {
   if (!tray) return;
   const menu = Menu.buildFromTemplate([
+    { label: "Mini settings", click: () => sendCommand({ type: "toggle-settings" }) },
     {
       label: "Drawing Mode",
       accelerator: "Ctrl+Shift+P",
@@ -165,6 +188,37 @@ function createTray() {
   rebuildTrayMenu();
 }
 
+function startInputGestures() {
+  try {
+    const { uIOhook, UiohookKey } = require("uiohook-napi");
+    inputHook = uIOhook;
+    const controls = new Set();
+    const updateZoom = (event, down) => {
+      if (event.keycode !== UiohookKey.Ctrl && event.keycode !== UiohookKey.CtrlRight) return;
+      if (down) controls.add(event.keycode);
+      else controls.delete(event.keycode);
+      const next = controls.size > 0;
+      if (next === zoomModifier) return;
+      zoomModifier = next;
+      if (overlayWindow && !overlayWindow.isDestroyed() && windowInteractive && overlayState.mode === "draw" && !overlayState.settingsOpen) {
+        overlayWindow.setIgnoreMouseEvents(zoomModifier, { forward: true });
+        if (zoomModifier) overlayWindow.blur();
+        else overlayWindow.focus();
+      }
+    };
+    inputHook.on("keydown", (event) => updateZoom(event, true));
+    inputHook.on("keyup", (event) => updateZoom(event, false));
+    inputHook.on("click", (event) => {
+      if (event.button === 1 && event.clicks === 3 && overlayState.mode === "idle" && !windowInteractive) {
+        sendCommand({ type: "toggle-draw" });
+      }
+    });
+    inputHook.start();
+  } catch (error) {
+    console.error("Input gestures unavailable:", error);
+  }
+}
+
 function createWindow() {
   const { x, y, width, height } = screen.getPrimaryDisplay().bounds;
   overlayWindow = new BrowserWindow({
@@ -185,6 +239,11 @@ function createWindow() {
       preload: path.join(__dirname, "preload.cjs"),
     },
   });
+  rendererReady = false;
+  overlayWindow.on("closed", () => {
+    overlayWindow = null;
+    rendererReady = false;
+  });
 
   overlayWindow.setAlwaysOnTop(true, "screen-saver");
   overlayWindow.setIgnoreMouseEvents(true, { forward: true });
@@ -202,6 +261,9 @@ ipcMain.on("overlay:set-interactive", (_event, interactive) => {
 
 ipcMain.on("overlay:sync-state", (_event, nextState) => {
   overlayState = { ...overlayState, ...nextState };
+  if (overlayWindow && !overlayWindow.isDestroyed() && windowInteractive) {
+    overlayWindow.setIgnoreMouseEvents(zoomModifier && overlayState.mode === "draw" && !overlayState.settingsOpen, { forward: true });
+  }
   rebuildTrayMenu();
 });
 
@@ -219,7 +281,10 @@ app.on("second-instance", () => {
   sendCommand({ type: "toggle-draw" });
 });
 app.on("window-all-closed", () => app.quit());
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+  inputHook?.stop();
+});
 
 app.whenReady().then(() => {
   if (app.isPackaged) {
@@ -232,12 +297,20 @@ app.whenReady().then(() => {
   server.listen(PORT, "127.0.0.1", () => {
     createWindow();
     createTray();
+    startInputGestures();
     globalShortcut.register("CommandOrControl+Shift+P", () => {
       sendCommand({ type: "toggle-draw" });
     });
+    globalShortcut.register("CommandOrControl+T", () => sendCommand({ type: "enter-text" }));
+    globalShortcut.register("CommandOrControl+Shift+,", () => sendCommand({ type: "toggle-settings" }));
 
     let lastUndoAt = 0;
     globalShortcut.register("CommandOrControl+Z", () => {
+      if (overlayState.mode === "text") {
+        lastUndoAt = 0;
+        sendCommand({ type: "undo" });
+        return;
+      }
       const now = Date.now();
       if (now - lastUndoAt <= 450) {
         lastUndoAt = 0;
