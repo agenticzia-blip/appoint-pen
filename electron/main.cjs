@@ -228,6 +228,12 @@ function createWindow() {
     height,
     transparent: true,
     frame: false,
+    thickFrame: false,
+    titleBarStyle: "hidden",
+    title: "",
+    roundedCorners: false,
+    autoHideMenuBar: true,
+    show: false,
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
@@ -238,6 +244,11 @@ function createWindow() {
       nodeIntegration: false,
       preload: path.join(__dirname, "preload.cjs"),
     },
+  });
+  overlayWindow.setMenu(null);
+  overlayWindow.on("page-title-updated", (event) => event.preventDefault());
+  overlayWindow.once("ready-to-show", () => {
+    if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.showInactive();
   });
   rendererReady = false;
   overlayWindow.on("closed", () => {
