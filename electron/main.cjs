@@ -208,8 +208,33 @@ function startInputGestures() {
     };
     inputHook.on("keydown", (event) => updateZoom(event, true));
     inputHook.on("keyup", (event) => updateZoom(event, false));
+    let clickSequence = null;
     inputHook.on("click", (event) => {
-      if (event.button === 1 && event.clicks === 3 && overlayState.mode === "idle" && !windowInteractive) {
+      if (event.button !== 1) {
+        clickSequence = null;
+        return;
+      }
+      const now = Date.now();
+      const continues = clickSequence && now - clickSequence.time <= 600 &&
+        Math.hypot(event.x - clickSequence.x, event.y - clickSequence.y) <= 8;
+      if (!continues) {
+        clickSequence = {
+          count: 1,
+          time: now,
+          x: event.x,
+          y: event.y,
+          startedIdle: overlayState.mode === "idle" && !windowInteractive,
+        };
+        return;
+      }
+      clickSequence.count += 1;
+      clickSequence.time = now;
+      clickSequence.x = event.x;
+      clickSequence.y = event.y;
+      // A click that hid the pen belongs to the old sequence. Only a
+      // sequence that began while the pen was off can open it.
+      if (clickSequence.count === 3 && clickSequence.startedIdle &&
+          overlayState.mode === "idle" && !windowInteractive) {
         sendCommand({ type: "toggle-draw" });
       }
     });
